@@ -1,93 +1,16 @@
 /*
  * File            : nema_hal.c
- *
- *
- * 1. Setting up memory pools so the NemaGFX library can allocate memory dynamically.
- *
- * Command list and ring buffer memory - This needs to be your fastest memory
- * seen from the GPU2D. It is the easiest if you make this pool ID 0.
- * The size of the pool is typically around 16kB.
- *
- * Stencil buffer - This pool needs to be the size of you bound output destination,
- * in you case it will be one byte per pixel in your framebuffer.
- * Ideally you will need the stencil buffer in internal SRAM if possible, but it
- * will also work in external memory it will just have a performance penalty.
- *
- * Frame buffer - It is optional if you want to allocate the framebuffers in the
- * same way as the two other memory categories. The TouchGFX implementation chose
- * to allocate the framebuffer without the use of nema_buffer_create_pool(), but
- * then you need another way of making sure it is 8 bytes aligned.
- *
- * The initialization of the pools are happening in nema_sys_init(). You already
- * have this in the your nema_hal.c. Try to debug the inputs to the calls to
- * tsi_malloc_init_pool_aligned(). In your current implementation every attempt
- * to allocate from pool zero will return the address of FrameBuffer[0].
- * This will not work, multiple variable s needed by the nemagfx lib will use
- * the same memory. I recommend using the tsi_malloc solution, but it is entirely
- * up to you, it is only a memory allocator.
- *
- *
- * 2. Setting up cache management when drawing vector graphics.
- *
- * Setting up the ICACHE (Texture cache) is of course a step in the right direction.
- * When the ICACHE is enabled the cache maintenance is needed. On the other side if
- * the ICACHE is disabled it is not important. So if your initial setup did not configure
- * the texture cache then you have not seen these problems yet. When  texture cache
- * is enabled and you are drawing with eg. nema_vg_draw_ring() you should see calls to:
- *
- * void platform_disable_cache(void)
- * {
- *   nema_ext_hold_assert(2, 1);
- * }
- *
- * void platform_invalidate_cache(void)
- * {
- *   nema_ext_hold_assert(3, 1);
- * }
- *
- * It seems from your code that the nema_ext_hold signals are enabled. Try to set
- * breakpoints in these function and excise the nema_vg_draw_xxx calls. If you are
- * still seeing the breakpoints being hit, then check if your application is linking
- * the correct nemagfx library. The STM32H7S7 is a Cortex M7  so the lib you need
- * will be in this folder:
- * \YOUR_STM32H7S78_TOUCHGFX_APP\Appli\Middlewares\ST\touchgfx_components\gpu2d\NemaGFX\lib\core\cortex_m7\
- * If you are running another compiler than the TBS, you can find the full set of
- * libs and headers here:
- * C:\TouchGFX\4.26.0\touchgfx_components\gpu2d\NemaGFX_NemaP_m7_r01\
- *
- *
- * 3. GFXMMU config
- *
- * The initialization of the GFXMMU I mentioned previously only links some physical
- * memory to be mapped by the GFXMMU virtual buffers. To access the 32bpp version of
- * the framebuffers you should go through the memory mapped addresses,
- * GFXMMU_VIRTUAL_BUFFER0_BASE and GFXMMU_VIRTUAL_BUFFER1_BASE.
- *
- * So in code you will have something like:
- *
- * nema_bind_dst_tex(GFXMMU_VIRTUAL_BUFFER0_BASE , 800, 480, NEMA_RGBA8888, -1);
- *
- * If you are rendering to framebuffer 0.
- * You do not need to have the LTDC access the framebuffer through the virtual buffers,
- * but of course make sure the LTDC reads the physical memory as 24BPP like you did on STM32U5G9.
- *
- * I hope it makes you go further. In any circumstance you have a working template
- * in the TouchGFX application.
  */
 
 /* Includes ----------------------------------------------------------------- */
 
-//#include <display.h>
 #include <stdlib.h>
-//#include <stm32h7s7xx.h>
 #include <string.h>
 #include "tsi_malloc.h"
 #include "nema_sys_defs.h"
 #include "nema_core.h"
 #include "nema_vg.h"
 #include "main.h"
-//#include "gpu2d.h"
-//#include "gfxmmu.h"
 
 /* Include platform-specific header files ----------------------------------- */
 
@@ -181,9 +104,11 @@ int32_t nema_sys_init(void)
    */
   int error_code = 0;
 
+#if 0
   /* Initialize GPU2D */
   hgpu2d.Instance = GPU2D;
   HAL_GPU2D_Init(&hgpu2d);
+#endif
 
 #if (USE_HAL_GPU2D_REGISTER_CALLBACKS == 1)
   /* Register Command List Complete Callback */
@@ -308,6 +233,7 @@ void *nema_host_malloc(unsigned size)
 nema_buffer_t nema_buffer_create(int size)
 {
   nema_buffer_t bo;
+
   memset(&bo, 0, sizeof(bo));
 #if defined(STM32U599xx) || defined(STM32U5A9xx) || defined(STM32U5G9xx)
   bo.base_virt = malloc(size);
@@ -324,6 +250,7 @@ nema_buffer_t nema_buffer_create(int size)
 nema_buffer_t nema_buffer_create_pool(int pool, int size)
 {
   nema_buffer_t bo;
+
   memset(&bo, 0, sizeof(bo));
 #if defined(STM32U599xx) || defined(STM32U5A9xx) || defined(STM32U5G9xx)
   bo.base_virt = malloc(size);
@@ -338,62 +265,15 @@ nema_buffer_t nema_buffer_create_pool(int pool, int size)
   return bo;
 }
 
-#if (DISPLAY_GFXMMU_USED)
-/* Used to select the framebuffer */
-void MX_GFXMMU_Select_FB(uint8_t index)
-{
-  GFXMMU_PackingTypeDef pPacking = {0};
-
-  hgfxmmu.Instance = GFXMMU;
-  hgfxmmu.Init.BlockSize = GFXMMU_12BYTE_BLOCKS;
-  hgfxmmu.Init.DefaultValue = 0;
-  hgfxmmu.Init.AddressTranslation = DISABLE;
-  hgfxmmu.Init.Buffers.Buf0Address = (uint32_t)FrameBuffer[index];
-  hgfxmmu.Init.Buffers.Buf1Address = (uint32_t)FrameBuffer[index] + 0x00200000; /* 2MB ahead 0x00200000 */
-  hgfxmmu.Init.Buffers.Buf2Address = 0;
-  hgfxmmu.Init.Buffers.Buf3Address = 0;
-  hgfxmmu.Init.Interrupts.Activation = DISABLE;
-  if (HAL_GFXMMU_Init(&hgfxmmu) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  pPacking.Buffer0Activation = ENABLE;
-  pPacking.Buffer0Mode = GFXMMU_PACKING_MSB_REMOVE;
-  pPacking.Buffer1Activation = ENABLE;
-  pPacking.Buffer1Mode = GFXMMU_PACKING_MSB_REMOVE;
-  pPacking.Buffer2Activation = DISABLE;
-  pPacking.Buffer2Mode = GFXMMU_PACKING_MSB_REMOVE;
-  pPacking.Buffer3Activation = DISABLE;
-  pPacking.Buffer3Mode = GFXMMU_PACKING_MSB_REMOVE;
-  pPacking.DefaultAlpha = 0xFF;
-  if (HAL_GFXMMU_ConfigPacking(&hgfxmmu, &pPacking) != HAL_OK)
-  {
-    Error_Handler();
-  }
-}
-#endif
-
 /* Used to select the framebuffer */
 nema_buffer_t nema_select_framebuffer(int index)
 {
   nema_buffer_t bo;
 
   memset(&bo, 0, sizeof(bo));
-
 #if defined(STM32U599xx) || defined(STM32U5A9xx) || defined(STM32U5G9xx)
-  /* STM32U5 */
   bo.base_virt = FrameBuffer[index];
-#elif defined(STM32H7S7xx)
-  /* STM32H7S7 */
-#if (DISPLAY_BYTES_PER_PIXEL == 3) || defined(STM32N657xx)
-  MX_GFXMMU_Select_FB(index);
-  bo.base_virt = (void *)GFXMMU_VIRTUAL_BUFFER0_BASE;
-#else
-  bo.base_virt = FrameBuffer[index];
-#endif
-#elif defined(STM32N647xx) || defined(STM32N657xx)
-  /* STM32N6 */
+#elif defined(STM32H7S7xx) || defined(STM32N647xx) || defined(STM32N657xx)
   bo.base_virt = FrameBuffer[index];
 #endif
   bo.base_phys = (uint32_t)bo.base_virt;

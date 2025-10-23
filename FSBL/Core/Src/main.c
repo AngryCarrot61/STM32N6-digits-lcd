@@ -34,6 +34,7 @@
 #include <nema_hal.h>
 #include <nema_core.h>
 #include <nema_vg_core.h>
+#include <nema_initialize.h>
 #include <string.h>
 
 /* USER CODE END Includes */
@@ -45,18 +46,18 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-typedef struct
-{
-  img_obj_t                     fbo;
-  img_obj_t                     fbos[DISPLAY_NO_OF_FRAMEBUFFERS];
-  nema_cmdlist_t                cl;
-  NEMA_VG_PAINT_HANDLE          paint;
-  NEMA_VG_PATH_HANDLE           path;
-  NEMA_VG_GRAD_HANDLE           gradient;
-  nema_matrix3x3_t              m;
-  nema_matrix3x3_t              m_paint;
-  nema_matrix3x3_t              m_path;
-} Display_NemaGFX_t;
+//typedef struct
+//{
+//  img_obj_t                     fbo;
+//  img_obj_t                     fbos[DISPLAY_NO_OF_FRAMEBUFFERS];
+//  nema_cmdlist_t                cl;
+//  NEMA_VG_PAINT_HANDLE          paint;
+//  NEMA_VG_PATH_HANDLE           path;
+//  NEMA_VG_GRAD_HANDLE           gradient;
+//  nema_matrix3x3_t              m;
+//  nema_matrix3x3_t              m_paint;
+//  nema_matrix3x3_t              m_path;
+//} Display_NemaGFX_t;
 
 /* USER CODE END PD */
 
@@ -71,7 +72,7 @@ typedef struct
 
 uint8_t aTxBuffer[BUFFERSIZE] __attribute__((section("Test_Buffer")));
 //Display_NemaGFX_t NemaGFX __attribute__((section("Nemagfx_Memory_Pool_Buffer")));
-Display_NemaGFX_t NemaGFX;
+//Display_NemaGFX_t NemaGFX;
 
 /* USER CODE END PV */
 
@@ -741,11 +742,10 @@ int main(void)
 #endif
 
 #if 1
-
   /* GPU2D */
-  printf("MX_GPU2D_Init\n");
-  MX_GPU2D_Init();
-
+//  printf("MX_GPU2D_Init\n");
+//  MX_GPU2D_Init();
+#if 0
   printf("nema_components_init\n");
   nema_components_init();
   printf("Done\n");
@@ -763,6 +763,11 @@ int main(void)
 #elif (DISPLAY_BYTES_PER_PIXEL == 4)
   NemaGFX.fbo.format = NEMA_BGRA8888;
 #endif
+#endif
+
+  printf("nema_initialize\n");
+  nema_initialize();
+  printf("Done\n");
 
 //  NemaGFX.fbo.format = NEMA_BGR565;
 //  NemaGFX.fbo.stride = 800*2;
@@ -864,15 +869,19 @@ int main(void)
 
   nema_vg_set_fill_rule(NEMA_VG_FILL_NON_ZERO);
 
-  printf("nema_vg_draw_rect\n");
+  printf("Erase the screen\n");
   nema_vg_paint_set_paint_color(NemaGFX.paint, nema_rgba(0x00, 0x00, 0x00, 0xFF)); // Black
   nema_vg_draw_rect(0, 0, 800, 480, NemaGFX.m, NemaGFX.paint);
 
   nema_vg_set_fill_rule(NEMA_VG_STROKE);
   nema_vg_paint_set_paint_color(NemaGFX.paint, nema_rgba(0xFF, 0x00, 0xFF, 0xFF));
-  nema_vg_draw_rect(80, 140, 200, 200, NemaGFX.m, NemaGFX.paint);
 
-#if 1
+#if 0
+  printf("nema_vg_draw_rect\n");
+  nema_vg_draw_rect(80, 140, 200, 200, NemaGFX.m, NemaGFX.paint);
+#endif
+
+#if 0
   printf("nema_vg_draw_circle\n");
   nema_vg_draw_circle(400, 240, 100, NemaGFX.m, NemaGFX.paint);
 #endif

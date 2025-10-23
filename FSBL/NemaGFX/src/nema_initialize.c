@@ -30,12 +30,9 @@ void nema_initialize(void)
   NemaGFX.fbo.h = DISPLAY_SIZE_H;
   NemaGFX.fbo.stride = DISPLAY_STRIDE;
 #if (DISPLAY_BYTES_PER_PIXEL == 2)
-//  NemaGFX.fbo.format = NEMA_BGR565;
   NemaGFX.fbo.format = NEMA_RGB565;
 #elif (DISPLAY_BYTES_PER_PIXEL == 3)
   NemaGFX.fbo.format = NEMA_BGR24;
-//  NemaGFX.fbo.format = NEMA_BGRA8888;
-//  NemaGFX.fbo.stride = 800*4;
 #elif (DISPLAY_BYTES_PER_PIXEL == 4)
   NemaGFX.fbo.format = NEMA_BGRA8888;
 #endif

@@ -27,10 +27,23 @@ extern "C"
  */
 typedef enum
 {
-  DISPLAY_FRAMEBUFFER_NUMBER_0,
-  DISPLAY_FRAMEBUFFER_NUMBER_1,
-  DISPLAY_FRAMEBUFFER_NUMBER_2
-} Display_Framebuffer_Number_t;
+  NEMA_FRAMEBUFFER_NUMBER_0,
+  NEMA_FRAMEBUFFER_NUMBER_1,
+  NEMA_FRAMEBUFFER_NUMBER_2
+} Nema_Framebuffer_Number_t;
+
+/**
+ * Enumeration of the color order
+ */
+typedef enum
+{
+  NEMA_COLOR_ORDER_RGB,
+  NEMA_COLOR_ORDER_BGR
+} Nema_Color_Order_t;
+
+/* Defines ------------------------------------------------------------------ */
+
+#define NEMA_COLOR        NEMA_COLOR_ORDER_RGB
 
 /* Type definitions --------------------------------------------------------- */
 
